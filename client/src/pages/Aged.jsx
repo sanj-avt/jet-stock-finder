@@ -1,31 +1,47 @@
+import { Hourglass, PartyPopper } from 'lucide-react';
 import { api, fmt, kg, day } from '../api.js';
-import { useAsync, Skeleton, ErrorBox, Empty } from '../components/ui.jsx';
+import { useAsync, Skeleton, ErrorBox, Empty, PageHead, Kpi, AgeBar } from '../components/ui.jsx';
 
 export default function Aged({ meta }) {
   const aged = useAsync(() => api.aged(), []);
-  const pieces = aged.data?.reduce((a, l) => a + l.onHand, 0) || 0;
+  const agedDays = meta?.rule.agedDays ?? 60;
+  const rows = aged.data || [];
+  const pieces = rows.reduce((a, l) => a + l.onHand, 0);
+  const oldest = rows[0]?.days;
   return (
     <div className="page">
-      <div className="page-head">
-        <div>
-          <h1>Aged surplus</h1>
-          <p className="muted">In storage for more than {meta?.rule.agedDays ?? 60} days. Offer these to the next buyer first.</p>
-        </div>
+      <PageHead title="Aged surplus" sub={`Stock in storage for more than ${agedDays} days. Offer these to the next buyer first.`} />
+      <div className="grid g-kpi">
+        <Kpi label="Aged stock lines" icon={Hourglass} alert value={aged.data ? rows.length : '–'} foot={`over ${agedDays} days`} />
+        <Kpi label="Aged pieces" value={aged.data ? fmt(pieces) : '–'} foot={meta ? `${Math.round((pieces / Math.max(meta.summary.pieces, 1)) * 100)}% of all stock` : ' '} />
+        <Kpi label="Oldest line" value={oldest != null ? `${oldest} days` : '–'} foot={rows[0] ? `${rows[0].design}, rack ${rows[0].rack}` : ' '} />
+        <Kpi label="Threshold" value={`${agedDays} days`} foot="Change it in Settings" />
       </div>
-      {aged.error ? <ErrorBox error={aged.error} retry={aged.reload} /> : !aged.data ? <Skeleton h={64} n={5} /> :
-        aged.data.length === 0 ? <Empty>Nothing has been waiting too long. Good.</Empty> : (
-        <>
-          <div className="banner warn">{aged.data.length} stock lines · {fmt(pieces)} pcs waiting longer than {meta?.rule.agedDays ?? 60} days</div>
-          {aged.data.map(l => (
-            <div className="card line" key={l.design + l.weightKg + l.colour + l.rack}>
-              <div className="rack">{l.rack}</div>
-              <div className="grow"><b>{l.design}</b><small>{kg(l.weightKg)} kg · {l.colour} · in since {day(l.firstIn)}</small></div>
-              <div className="days"><b>{l.days}</b><small>days</small></div>
-              <div className="num"><b>{fmt(l.onHand)}</b><small>pcs</small></div>
-            </div>
-          ))}
-        </>
-      )}
+      <section className="card">
+        {aged.error ? <div className="card-body"><ErrorBox error={aged.error} retry={aged.reload} /></div> :
+          !aged.data ? <div className="card-body"><Skeleton h={36} n={6} /></div> :
+          rows.length === 0 ? <Empty icon={PartyPopper}>Nothing has been waiting too long.</Empty> : (
+          <div className="table-wrap">
+            <table className="dt">
+              <thead><tr><th>#</th><th>Rack</th><th>Design</th><th>Weight</th><th>Colour</th><th>In since</th><th>Time in storage</th><th className="r">On hand</th></tr></thead>
+              <tbody>
+                {rows.map((l, i) => (
+                  <tr key={l.design + l.weightKg + l.colour + l.rack}>
+                    <td className="muted tnum">{i + 1}</td>
+                    <td><span className="rack">{l.rack}</span></td>
+                    <td className="strong">{l.design}</td>
+                    <td className="tnum">{kg(l.weightKg)} kg</td>
+                    <td>{l.colour}</td>
+                    <td className="muted">{day(l.firstIn)}</td>
+                    <td><AgeBar days={l.days} agedDays={agedDays} /></td>
+                    <td className="r strong tnum">{fmt(l.onHand)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

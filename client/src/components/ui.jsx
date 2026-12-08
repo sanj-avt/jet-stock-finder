@@ -1,29 +1,7 @@
 import { useEffect, useState } from 'react';
+import { CheckCircle2, AlertCircle, Inbox, ArrowUpRight, ArrowDownRight, Minus, ChevronsUpDown, ArrowUp, ArrowDown, Info, AlertTriangle } from 'lucide-react';
 
-export const Icon = ({ name, size = 20 }) => {
-  const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
-  const paths = {
-    home: <><path d="M3 10.5 12 3l9 7.5V21H3z" /><path d="M9 21v-7h6v7" /></>,
-    stock: <><path d="M3 21V8l9-5 9 5v13" /><path d="M7 21v-8h10v8" /><path d="M7 17h10" /></>,
-    search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>,
-    match: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /><path d="M8 11h6M11 8v6" /></>,
-    log: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
-    aged: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
-    download: <><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></>,
-    whatsapp: <><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.5-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z" /></>,
-    copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></>,
-    undo: <><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></>,
-    in: <><path d="M12 5v14M5 12l7 7 7-7" /></>,
-    out: <><path d="M12 19V5M5 12l7-7 7 7" /></>,
-    lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
-    check: <path d="M5 12l5 5L20 7" />,
-    x: <path d="M6 6l12 12M18 6 6 18" />,
-    plus: <path d="M12 5v14M5 12h14" />
-  };
-  return <svg {...p} aria-hidden="true">{paths[name]}</svg>;
-};
-
+/* ---------- data loading ---------- */
 export function useAsync(fn, deps = []) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
   const [tick, setTick] = useState(0);
@@ -38,23 +16,90 @@ export function useAsync(fn, deps = []) {
   return { ...state, reload: () => setTick(t => t + 1) };
 }
 
-export const Skeleton = ({ h = 80, n = 3 }) => <>{Array.from({ length: n }, (_, i) => <div key={i} className="skeleton" style={{ height: h }} />)}</>;
-export const ErrorBox = ({ error, retry }) => (
-  <div className="banner bad">{error?.message || 'Something went wrong.'} {retry && <button className="link" onClick={retry}>Try again</button>}</div>
+/* ---------- layout pieces ---------- */
+export const PageHead = ({ title, sub, children }) => (
+  <div className="page-head">
+    <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+    {children && <div className="actions">{children}</div>}
+  </div>
 );
-export const Empty = ({ children }) => <div className="empty">{children}</div>;
 
-export function Select({ label, value, onChange, options, render = x => x, id }) {
+export const Card = ({ title, sub, action, children, body = true, className = '' }) => (
+  <section className={`card ${className}`}>
+    {(title || action) && (
+      <div className="card-head">
+        <div>{title && <h3>{title}</h3>}{sub && <p>{sub}</p>}</div>
+        {action}
+      </div>
+    )}
+    {body ? <div className="card-body">{children}</div> : children}
+  </section>
+);
+
+export function Kpi({ label, value, icon: I, foot, delta, alert }) {
   return (
-    <label className="field" htmlFor={id}>
-      <span>{label}</span>
-      <select id={id} value={value} onChange={e => onChange(e.target.value)}>
-        {options.map(o => <option key={String(o)} value={o}>{render(o)}</option>)}
-      </select>
-    </label>
+    <div className={`card kpi ${alert ? 'alert' : ''}`}>
+      {I && <div className="kpi-icon"><I size={17} /></div>}
+      <div className="kpi-label">{label}</div>
+      <div className="kpi-value">{value}</div>
+      <div className="kpi-foot">{delta}{foot}</div>
+    </div>
   );
 }
 
+export function Delta({ now, prev, goodWhenUp = true }) {
+  if (prev == null) return null;
+  const diff = now - prev;
+  const up = diff > 0;
+  const cls = diff === 0 ? 'flat' : (up === goodWhenUp ? 'up' : 'down');
+  const Ic = diff === 0 ? Minus : up ? ArrowUpRight : ArrowDownRight;
+  const txt = prev > 0 ? `${Math.abs(Math.round((diff / prev) * 100))}%` : `${up ? '+' : ''}${diff}`;
+  return <span className={`delta ${cls}`}><Ic size={12} />{txt}</span>;
+}
+
+export const Badge = ({ tone = 'gray', children, dot = true }) => <span className={`badge ${tone} ${dot ? '' : 'nodot'}`}>{children}</span>;
+
+export function AgeBadge({ days, agedDays }) {
+  if (days == null) return <Badge tone="gray">No stock</Badge>;
+  if (days > agedDays) return <Badge tone="red">Aged</Badge>;
+  if (days > agedDays * 0.5) return <Badge tone="amber">Ageing</Badge>;
+  return <Badge tone="green">Fresh</Badge>;
+}
+
+export function AgeBar({ days, agedDays }) {
+  if (days == null) return <span className="muted">–</span>;
+  const pct = Math.min(100, (days / (agedDays * 1.5)) * 100);
+  const tone = days > agedDays ? 'red' : days > agedDays * 0.5 ? 'amber' : '';
+  return <div className="agebar"><div className="track"><div className={`fill ${tone}`} style={{ width: `${pct}%` }} /></div><span>{days}d</span></div>;
+}
+
+/* ---------- states ---------- */
+export const Skeleton = ({ h = 16, w = '100%', n = 1, gap = 10 }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap }}>
+    {Array.from({ length: n }, (_, i) => <div key={i} className="skeleton" style={{ height: h, width: w }} />)}
+  </div>
+);
+export const Banner = ({ tone = 'info', children }) => {
+  const I = { info: Info, ok: CheckCircle2, err: AlertCircle, warn: AlertTriangle }[tone];
+  return <div className={`banner ${tone}`}><I size={16} /><div>{children}</div></div>;
+};
+export const ErrorBox = ({ error, retry }) => (
+  <Banner tone="err">{error?.message || 'Something went wrong.'} {retry && <button className="link" onClick={retry}>Try again</button>}</Banner>
+);
+export const Empty = ({ icon: I = Inbox, children }) => <div className="empty"><div className="ico"><I size={18} /></div>{children}</div>;
+
+/* ---------- form controls ---------- */
+export function Select({ label, value, onChange, options, render = x => x, hint }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <select value={value} onChange={e => onChange(e.target.value)}>
+        {options.map(o => <option key={String(o)} value={o}>{render(o)}</option>)}
+      </select>
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+}
 export function Field({ label, hint, ...props }) {
   return (
     <label className="field">
@@ -65,29 +110,61 @@ export function Field({ label, hint, ...props }) {
   );
 }
 
-let toastSet = null;
-export function Toaster() {
-  const [t, setT] = useState(null);
-  useEffect(() => { toastSet = setT; return () => { toastSet = null; }; }, []);
-  useEffect(() => { if (!t) return; const h = setTimeout(() => setT(null), 3200); return () => clearTimeout(h); }, [t]);
-  return t ? <div className={`toast ${t.bad ? 'bad' : ''}`} role="status">{t.msg}</div> : null;
-}
-export const toast = (msg, bad = false) => toastSet && toastSet({ msg, bad, at: Date.now() });
-
-export function ScoreRing({ score, now }) {
-  const pct = Math.max(0, Math.min(10, score)) * 10;
+/* ---------- sortable table header ---------- */
+export function Th({ id, sort, setSort, children, right }) {
+  if (!setSort) return <th className={right ? 'r' : ''}>{children}</th>;
+  const on = sort.key === id;
+  const Ic = !on ? ChevronsUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
   return (
-    <div className={`ring ${now ? 'now' : ''}`} style={{ '--p': pct }} aria-label={`Score ${score} out of 10`}>
-      <span>{score}</span><small>/10</small>
+    <th className={`sortable ${on ? 'sorted' : ''} ${right ? 'r' : ''}`}
+        onClick={() => setSort(on ? { key: id, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { key: id, dir: right ? 'desc' : 'asc' })}>
+      {children}<span className="sort-ic"><Ic size={13} /></span>
+    </th>
+  );
+}
+
+/* ---------- score ---------- */
+export function Score({ value, top }) {
+  return <div className={`score ${top ? 'top' : ''}`}><b>{value}</b><small>of 10</small></div>;
+}
+export function Breakdown({ m, rule }) {
+  const items = [['Design', m.d, rule.pDesign], ['Colour', m.c, rule.pColour], ['Weight', m.w, rule.pW1], ['Quantity', m.q, rule.pQty]];
+  return (
+    <div className="breakdown">
+      {items.map(([k, v, max]) => (
+        <span key={k} className={`pt ${v ? '' : 'zero'}`}>
+          <i>{Array.from({ length: max }, (_, i) => <em key={i} className={i < v ? 'on' : ''} />)}</i>{k} {v}/{max}
+        </span>
+      ))}
     </div>
   );
 }
 
-export function Points({ m, rule }) {
-  const items = [['Design', m.d, rule.pDesign], ['Colour', m.c, rule.pColour], ['Weight', m.w, rule.pW1], ['Qty', m.q, rule.pQty]];
+/* ---------- toasts ---------- */
+let push = null;
+export function Toaster() {
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    push = t => { const id = Math.random(); setItems(x => [...x, { ...t, id }]); setTimeout(() => setItems(x => x.filter(y => y.id !== id)), 3600); };
+    return () => { push = null; };
+  }, []);
   return (
-    <div className="points">
-      {items.map(([k, v, max]) => <span key={k} className={v ? 'hit' : ''}>{k} {v}/{max}</span>)}
+    <div className="toasts" aria-live="polite">
+      {items.map(t => <div key={t.id} className={`toast ${t.bad ? 'bad' : ''}`}>{t.bad ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{t.msg}</div>)}
+    </div>
+  );
+}
+export const toast = (msg, bad = false) => push && push({ msg, bad });
+
+/* ---------- chart tooltip ---------- */
+export function ChartTip({ active, payload, label, unit = 'pcs', names = {} }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="chart-tip">
+      {label != null && <b>{label}</b>}
+      {payload.map(p => (
+        <div key={p.dataKey}><i style={{ background: p.color || p.payload?.fill }} />{names[p.dataKey] || p.name}: <strong>{Number(p.value).toLocaleString('en-IN')} {unit}</strong></div>
+      ))}
     </div>
   );
 }

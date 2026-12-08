@@ -1,97 +1,121 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Search, Download, X, ChevronLeft, ChevronRight, PackageSearch } from 'lucide-react';
 import { api, fmt, kg, day } from '../api.js';
-import { useAsync, Skeleton, ErrorBox, Icon, Empty } from '../components/ui.jsx';
+import { useAsync, Skeleton, ErrorBox, Empty, PageHead, Th, AgeBadge, AgeBar } from '../components/ui.jsx';
 
-const SORTS = {
-  design: (a, b) => a.design.localeCompare(b.design) || a.weightKg - b.weightKg || b.onHand - a.onHand,
-  pieces: (a, b) => b.onHand - a.onHand,
-  oldest: (a, b) => (b.days ?? -1) - (a.days ?? -1),
-  rack: (a, b) => a.rack.localeCompare(b.rack) || a.design.localeCompare(b.design)
+const PER_PAGE = 12;
+const cmp = {
+  rack: (a, b) => a.rack.localeCompare(b.rack) || a.design.localeCompare(b.design),
+  design: (a, b) => a.design.localeCompare(b.design) || a.weightKg - b.weightKg || a.colour.localeCompare(b.colour),
+  weightKg: (a, b) => a.weightKg - b.weightKg,
+  colour: (a, b) => a.colour.localeCompare(b.colour),
+  onHand: (a, b) => a.onHand - b.onHand,
+  days: (a, b) => (a.days ?? -1) - (b.days ?? -1)
 };
 
-export default function Stock({ meta }) {
+export default function Stock({ meta, params }) {
   const st = useAsync(() => api.stock(), []);
-  const [q, setQ] = useState('');
-  const [w, setW] = useState('All');
-  const [c, setC] = useState('All');
-  const [r, setR] = useState('All');
-  const [sort, setSort] = useState('design');
+  const [q, setQ] = useState(params?.q || '');
+  const [w, setW] = useState('');
+  const [c, setC] = useState('');
+  const [r, setR] = useState(params?.rack || '');
+  const [age, setAge] = useState('');
+  const [sort, setSort] = useState({ key: 'design', dir: 'asc' });
+  const [page, setPage] = useState(0);
+  useEffect(() => { setQ(params?.q || ''); setR(params?.rack || ''); }, [params?.q, params?.rack]);
+  useEffect(() => setPage(0), [q, w, c, r, age, sort]);
 
-  const lists = meta?.lists;
+  const agedDays = meta?.rule.agedDays ?? 60;
   const rows = useMemo(() => {
     if (!st.data) return [];
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return st.data.filter(l => l.onHand > 0)
-      .filter(l => (w === 'All' || kg(l.weightKg) === w) && (c === 'All' || l.colour === c) && (r === 'All' || l.rack === r))
-      .filter(l => { const hay = `${l.design} ${l.colour} ${l.rack} ${kg(l.weightKg)}`.toLowerCase(); return words.every(x => hay.includes(x)); })
-      .sort(SORTS[sort]);
-  }, [st.data, q, w, c, r, sort]);
+    const out = st.data.filter(l => l.onHand > 0)
+      .filter(l => (!w || kg(l.weightKg) === w) && (!c || l.colour === c) && (!r || l.rack === r))
+      .filter(l => !age || (age === 'aged' ? l.days > agedDays : age === 'ageing' ? l.days > agedDays / 2 && l.days <= agedDays : l.days <= agedDays / 2))
+      .filter(l => { const hay = `${l.design} ${l.colour} rack ${l.rack} ${kg(l.weightKg)}`.toLowerCase(); return words.every(x => hay.includes(x)); });
+    out.sort(cmp[sort.key]);
+    if (sort.dir === 'desc') out.reverse();
+    return out;
+  }, [st.data, q, w, c, r, age, sort, agedDays]);
   const total = rows.reduce((a, l) => a + l.onHand, 0);
-
-  const Chips = ({ value, set, options, all, fmtOpt = x => x }) => (
-    <div className="chips">
-      {['All', ...options].map(o => (
-        <button key={o} className={`chip ${value === o ? 'on' : ''}`} onClick={() => set(o)}>{o === 'All' ? all : fmtOpt(o)}</button>
-      ))}
-    </div>
-  );
+  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+  const shown = rows.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
+  const filtered = q || w || c || r || age;
+  const clear = () => { setQ(''); setW(''); setC(''); setR(''); setAge(''); };
+  const lists = meta?.lists;
+  const key = l => l.design + l.weightKg + l.colour + l.rack;
 
   return (
     <div className="page">
-      <div className="page-head">
-        <div><h1>Stock</h1><p className="muted">Everything in storage, worked out from every logged run and dispatch.</p></div>
-        <div className="actions"><a className="btn ghost" href={api.csvUrl()} download><Icon name="download" size={18} /> Export CSV</a></div>
-      </div>
+      <PageHead title="Inventory" sub="Stock on hand by design, weight, colour and rack, worked out from every logged run and dispatch.">
+        <a className="btn btn-secondary" href={api.csvUrl()} download><Download size={15} /> Export CSV</a>
+      </PageHead>
 
-      <div className="card filters">
-        <div className="search">
-          <Icon name="search" size={18} />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search design, colour or rack" aria-label="Search stock" />
-          {q && <button className="icon-btn" onClick={() => setQ('')} aria-label="Clear search"><Icon name="x" size={16} /></button>}
-        </div>
-        {lists && <>
-          <Chips value={w} set={setW} options={lists.weights.map(kg)} all="All weights" fmtOpt={x => `${x} kg`} />
-          <Chips value={c} set={setC} options={lists.colours.map(x => x.name)} all="All colours" />
-          <Chips value={r} set={setR} options={lists.racks} all="All racks" fmtOpt={x => `Rack ${x}`} />
-        </>}
-      </div>
-
-      <div className="row-head">
-        <p className="muted small">{rows.length} stock lines · {fmt(total)} pcs</p>
-        <label className="sort">Sort
-          <select value={sort} onChange={e => setSort(e.target.value)}>
-            <option value="design">Design</option><option value="pieces">Most pieces</option>
-            <option value="oldest">Longest in storage</option><option value="rack">Rack</option>
-          </select>
-        </label>
-      </div>
-
-      {st.error ? <ErrorBox error={st.error} retry={st.reload} /> : !st.data ? <Skeleton h={64} n={6} /> :
-        rows.length === 0 ? <Empty>Nothing in storage matches that.</Empty> : (
-        <>
-          <table className="table desktop-only">
-            <thead><tr><th>Rack</th><th>Design</th><th>Weight</th><th>Colour</th><th className="r">On hand</th><th>In since</th><th className="r">Days</th><th></th></tr></thead>
-            <tbody>
-              {rows.map(l => (
-                <tr key={l.design + l.weightKg + l.colour + l.rack}>
-                  <td><span className="rack sm">{l.rack}</span></td><td><b>{l.design}</b></td><td>{kg(l.weightKg)} kg</td><td>{l.colour}</td>
-                  <td className="r"><b>{fmt(l.onHand)}</b></td><td>{day(l.firstIn)}</td><td className="r">{l.days ?? ''}</td>
-                  <td>{l.aged && <span className="tag aged">AGED</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="mobile-only">
-            {rows.map(l => (
-              <div className="card line" key={l.design + l.weightKg + l.colour + l.rack}>
-                <div className="rack">{l.rack}</div>
-                <div className="grow"><b>{l.design}{l.aged && <span className="tag aged">AGED</span>}</b><small>{kg(l.weightKg)} kg · {l.colour}{l.days != null && ` · ${l.days} days`}</small></div>
-                <div className="num"><b>{fmt(l.onHand)}</b><small>pcs</small></div>
-              </div>
-            ))}
+      <section className="card">
+        <div className="toolbar">
+          <div className="search"><Search size={15} />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search design, colour or rack" aria-label="Search inventory" />
           </div>
-        </>
-      )}
+          {lists && <>
+            <select value={w} onChange={e => setW(e.target.value)} aria-label="Weight"><option value="">All weights</option>{lists.weights.map(x => <option key={x} value={kg(x)}>{kg(x)} kg</option>)}</select>
+            <select value={c} onChange={e => setC(e.target.value)} aria-label="Colour"><option value="">All colours</option>{lists.colours.map(x => <option key={x.name}>{x.name}</option>)}</select>
+            <select value={r} onChange={e => setR(e.target.value)} aria-label="Rack"><option value="">All racks</option>{lists.racks.map(x => <option key={x} value={x}>Rack {x}</option>)}</select>
+            <select value={age} onChange={e => setAge(e.target.value)} aria-label="Age"><option value="">Any age</option><option value="fresh">Fresh</option><option value="ageing">Ageing</option><option value="aged">Aged</option></select>
+          </>}
+          {filtered && <button className="btn btn-ghost btn-sm" onClick={clear}><X size={14} /> Clear</button>}
+        </div>
+
+        {st.error ? <div className="card-body"><ErrorBox error={st.error} retry={st.reload} /></div> :
+          !st.data ? <div className="card-body"><Skeleton h={36} n={8} /></div> :
+          rows.length === 0 ? <Empty icon={PackageSearch}>Nothing in storage matches these filters.</Empty> : (
+          <>
+            <div className="table-wrap desktop-only">
+              <table className="dt">
+                <thead><tr>
+                  <Th id="rack" sort={sort} setSort={setSort}>Rack</Th>
+                  <Th id="design" sort={sort} setSort={setSort}>Design</Th>
+                  <Th id="weightKg" sort={sort} setSort={setSort}>Weight</Th>
+                  <Th id="colour" sort={sort} setSort={setSort}>Colour</Th>
+                  <Th id="onHand" sort={sort} setSort={setSort} right>On hand</Th>
+                  <Th id="days" sort={sort} setSort={setSort}>Time in storage</Th>
+                  <th>Status</th>
+                </tr></thead>
+                <tbody>
+                  {shown.map(l => (
+                    <tr key={key(l)}>
+                      <td><span className="rack">{l.rack}</span></td>
+                      <td><span className="strong">{l.design}</span><span className="sub">In since {day(l.firstIn)}</span></td>
+                      <td className="tnum">{kg(l.weightKg)} kg</td>
+                      <td>{l.colour}</td>
+                      <td className="r strong tnum">{fmt(l.onHand)}</td>
+                      <td><AgeBar days={l.days} agedDays={agedDays} /></td>
+                      <td><AgeBadge days={l.days} agedDays={agedDays} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mobile-only m-cards">
+              {shown.map(l => (
+                <div className="list-row" key={key(l)}>
+                  <span className="rack">{l.rack}</span>
+                  <div className="grow"><b>{l.design}</b><small>{kg(l.weightKg)} kg · {l.colour} · {l.days}d</small></div>
+                  <AgeBadge days={l.days} agedDays={agedDays} />
+                  <div className="end"><b>{fmt(l.onHand)}</b><small>pcs</small></div>
+                </div>
+              ))}
+            </div>
+            <div className="table-foot">
+              <span>{rows.length} lines · <b className="tnum">{fmt(total)}</b> pcs{filtered ? ' (filtered)' : ''}</span>
+              <div className="pager">
+                <span>Page {page + 1} of {pages}</span>
+                <button className="btn btn-secondary btn-sm" disabled={page === 0} onClick={() => setPage(p => p - 1)} aria-label="Previous page"><ChevronLeft size={15} /></button>
+                <button className="btn btn-secondary btn-sm" disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)} aria-label="Next page"><ChevronRight size={15} /></button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
     </div>
   );
 }

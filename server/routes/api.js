@@ -97,7 +97,19 @@ router.get('/insights', wrap(async (req, res) => {
   ]);
   const ageBands = [['0–30 days', 0, 30], ['31–60 days', 31, s.rule.agedDays], [`Over ${s.rule.agedDays} days`, s.rule.agedDays + 1, 1e9]]
     .map(([name, lo, hi]) => ({ name, pieces: stock.filter(l => l.days >= lo && l.days <= hi).reduce((a, l) => a + l.onHand, 0) }));
+  const DAY = 86400000, now = Date.now();
+  const flow = await Movement.aggregate([
+    { $match: { date: { $gte: new Date(now - 14 * DAY) } } },
+    { $group: { _id: { recent: { $gte: ['$date', new Date(now - 7 * DAY)] }, type: '$type' }, qty: { $sum: '$qty' }, n: { $sum: 1 } } }
+  ]);
+  const pick = (recent, type) => flow.find(f => f._id.recent === recent && f._id.type === type)?.qty || 0;
+  const [req7, reqPrev] = await Promise.all([
+    BuyerRequest.countDocuments({ date: { $gte: new Date(now - 7 * DAY) } }),
+    BuyerRequest.countDocuments({ date: { $gte: new Date(now - 14 * DAY), $lt: new Date(now - 7 * DAY) } })
+  ]);
   res.json({
+    last7: { in: pick(true, 'IN'), out: pick(true, 'OUT'), requests: req7 },
+    prev7: { in: pick(false, 'IN'), out: pick(false, 'OUT'), requests: reqPrev },
     byRack: sumBy('rack'), byDesign: sumBy('design'), ageBands,
     weekly: weekly.map(w => ({ week: w.week, in: w.flow.IN || 0, out: w.flow.OUT || 0 }))
   });
