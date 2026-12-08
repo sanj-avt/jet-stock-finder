@@ -1,0 +1,26 @@
+{
+  "name": "jet-stock-finder",
+  "version": "2.0.0",
+  "private": true,
+  "description": "JET Stock Finder: MERN prototype for Jindal Ecotex (Group 8, MG-UY 2024). Synthetic data only.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "npm install --prefix client --include=dev && npm run build --prefix client",
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node server/seed.js --reset",
+    "test": "node --test server/test/*.test.js"
+  },
+  "dependencies": {
+    "compression": "^1.7.5",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "mongoose": "^8.9.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}

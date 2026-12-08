@@ -1,0 +1,3 @@
+{ "name": "JET Stock Finder", "short_name": "Stock Finder", "start_url": "/", "display": "standalone",
+  "background_color": "#FAF9FB", "theme_color": "#57068C",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }
