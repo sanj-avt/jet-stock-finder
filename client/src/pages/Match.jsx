@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ScanSearch, Copy, MessageCircle, Sparkles, History, PackageX } from 'lucide-react';
+import { ScanSearch, Copy, MessageCircle, Sparkles, History, PackageX, BookmarkPlus, BookmarkCheck } from 'lucide-react';
 import { api, fmt, kg, ago } from '../api.js';
 import { useAsync, Select, Field, toast, Empty, Skeleton, PageHead, Card, Score, Breakdown, Badge, Banner } from '../components/ui.jsx';
+import { HoldDialog } from '../components/stockops.jsx';
 
 function shareText(q, buyer, matches) {
   const head = `Stock check${buyer ? ` for ${buyer}` : ''}: ${q.design}, ${kg(q.weightKg)} kg, ${q.colour}, ${fmt(q.qty)} pcs`;
   if (!matches.length) return `${head}\nNot in stock. Book a production order.`;
-  return [head, ...matches.map(m => `• ${m.result}: Rack ${m.rack} – ${m.design} ${kg(m.weightKg)} kg ${m.colour}, ${fmt(m.onHand)} pcs (score ${m.score}/10)`)].join('\n');
+  return [head, ...matches.map(m => `• ${m.result}: Rack ${m.rack} – ${m.design} ${kg(m.weightKg)} kg ${m.colour}, ${fmt(m.available ?? m.onHand)} pcs (score ${m.score}/10)`)].join('\n');
 }
 
-export default function Match({ meta, refreshMeta }) {
+export default function Match({ meta, refreshMeta, params = {} }) {
   const lists = meta?.lists;
-  const [f, setF] = useState({ buyer: '', design: 'Floral Rose', weightKg: '2.5', colour: 'Maroon', qty: '500' });
+  const [f, setF] = useState({ buyer: '', design: params.design || 'Floral Rose', weightKg: params.weightKg ? String(Number(params.weightKg)) : '2.5',
+                               colour: params.colour || 'Maroon', qty: '500' });
+  const [hold, setHold] = useState(null);
+  const [held, setHeld] = useState({});
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
   const hist = useAsync(() => api.requests(), []);
@@ -27,7 +31,7 @@ export default function Match({ meta, refreshMeta }) {
     setBusy(true);
     try {
       const r = await api.saveRequest(f);
-      setRes({ ...r, q: { ...f, weightKg: Number(f.weightKg), qty: Number(f.qty) }, buyer: f.buyer });
+      setRes({ ...r, q: { ...f, weightKg: Number(f.weightKg), qty: Number(f.qty) }, buyer: f.buyer }); setHeld({});
       hist.reload(); refreshMeta();
     } catch (x) { toast(x.message, true); } finally { setBusy(false); }
   };
@@ -82,7 +86,7 @@ export default function Match({ meta, refreshMeta }) {
             <div className="summary" style={{ borderTop: '1px solid var(--border)' }}>
               <div><b style={{ color: 'var(--green)' }}>{now}</b><span>Offer now</span></div>
               <div><b style={{ color: 'var(--amber)' }}>{res.matches.length - now}</b><span>Alternatives</span></div>
-              <div><b>{fmt(res.matches.reduce((a, m) => a + m.onHand, 0))}</b><span>Pieces available</span></div>
+              <div><b>{fmt(res.matches.reduce((a, m) => a + (m.available ?? m.onHand), 0))}</b><span>Pieces free to offer</span></div>
             </div>
             {res.matches.length === 0 ? (
               <div className="card-body"><Banner tone="warn">No rack scores {res.rule.minScore} or more. Book a production order.</Banner></div>
@@ -99,7 +103,12 @@ export default function Match({ meta, refreshMeta }) {
                       <div className="meta">{kg(m.weightKg)} kg · {m.colour}</div>
                       <Breakdown m={m} rule={res.rule} />
                     </div>
-                    <div className="pcs"><b>{fmt(m.onHand)}</b><small>pcs on hand</small></div>
+                    <div className="pcs">
+                      <b>{fmt(m.available ?? m.onHand)}</b><small>pcs free{m.held ? ` · ${fmt(m.held)} held` : ''}</small>
+                      {held[m.rack + m.weightKg + m.colour]
+                        ? <span className="hold-btn badge brand" style={{ display: 'inline-flex', marginTop: 8 }}><BookmarkCheck size={12} /> Held</span>
+                        : (m.available ?? m.onHand) > 0 && <button className="btn btn-secondary btn-sm hold-btn" onClick={() => setHold(m)}><BookmarkPlus size={14} /> Hold</button>}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -107,6 +116,13 @@ export default function Match({ meta, refreshMeta }) {
           </section>
         )}
       </div>
+
+      {hold && <HoldDialog line={hold} buyer={res?.buyer || ''} qty={res?.q.qty} onClose={() => setHold(null)}
+        onDone={r => {
+          setHeld(x => ({ ...x, [hold.rack + hold.weightKg + hold.colour]: true }));
+          setRes(x => ({ ...x, matches: x.matches.map(m => m === hold ? { ...m, available: r.available, held: (m.held || 0) + r.hold.qty } : m) }));
+          refreshMeta();
+        }} />}
 
       <Card title="Request history" sub="Every buyer request and what the rule found" body={false}
             action={<History size={16} className="muted" />}>

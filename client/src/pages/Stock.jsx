@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Search, Download, X, ChevronLeft, ChevronRight, PackageSearch } from 'lucide-react';
 import { api, fmt, kg, day } from '../api.js';
 import { useAsync, Skeleton, ErrorBox, Empty, PageHead, Th, AgeBadge, AgeBar } from '../components/ui.jsx';
+import { Swatch } from '../components/stockops.jsx';
 
 const PER_PAGE = 12;
 const cmp = {
@@ -10,6 +11,7 @@ const cmp = {
   weightKg: (a, b) => a.weightKg - b.weightKg,
   colour: (a, b) => a.colour.localeCompare(b.colour),
   onHand: (a, b) => a.onHand - b.onHand,
+  available: (a, b) => a.available - b.available,
   days: (a, b) => (a.days ?? -1) - (b.days ?? -1)
 };
 
@@ -77,17 +79,19 @@ export default function Stock({ meta, params }) {
                   <Th id="weightKg" sort={sort} setSort={setSort}>Weight</Th>
                   <Th id="colour" sort={sort} setSort={setSort}>Colour</Th>
                   <Th id="onHand" sort={sort} setSort={setSort} right>On hand</Th>
+                  <Th id="available" sort={sort} setSort={setSort} right>Free</Th>
                   <Th id="days" sort={sort} setSort={setSort}>Time in storage</Th>
                   <th>Status</th>
                 </tr></thead>
                 <tbody>
                   {shown.map(l => (
                     <tr key={key(l)}>
-                      <td><span className="rack">{l.rack}</span></td>
-                      <td><span className="strong">{l.design}</span><span className="sub">In since {day(l.firstIn)}</span></td>
+                      <td><a className="rack" href={`#/racks/${encodeURIComponent(l.rack)}`}>{l.rack}</a></td>
+                      <td><a className="strong link" href={`#/designs/${encodeURIComponent(l.design)}`}>{l.design}</a><span className="sub">In since {day(l.firstIn)}</span></td>
                       <td className="tnum">{kg(l.weightKg)} kg</td>
-                      <td>{l.colour}</td>
-                      <td className="r strong tnum">{fmt(l.onHand)}</td>
+                      <td><span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Swatch colour={l.colour} size={11} />{l.colour}</span></td>
+                      <td className="r tnum">{fmt(l.onHand)}</td>
+                      <td className="r strong tnum">{fmt(l.available)}{l.held ? <span className="sub" style={{ color: 'var(--amber)' }}>{fmt(l.held)} held</span> : null}</td>
                       <td><AgeBar days={l.days} agedDays={agedDays} /></td>
                       <td><AgeBadge days={l.days} agedDays={agedDays} /></td>
                     </tr>
@@ -97,12 +101,12 @@ export default function Stock({ meta, params }) {
             </div>
             <div className="mobile-only m-cards">
               {shown.map(l => (
-                <div className="list-row" key={key(l)}>
+                <a className="list-row" key={key(l)} href={`#/designs/${encodeURIComponent(l.design)}`}>
                   <span className="rack">{l.rack}</span>
                   <div className="grow"><b>{l.design}</b><small>{kg(l.weightKg)} kg · {l.colour} · {l.days}d</small></div>
                   <AgeBadge days={l.days} agedDays={agedDays} />
-                  <div className="end"><b>{fmt(l.onHand)}</b><small>pcs</small></div>
-                </div>
+                  <div className="end"><b>{fmt(l.available)}</b><small>{l.held ? `${fmt(l.held)} held` : 'pcs free'}</small></div>
+                </a>
               ))}
             </div>
             <div className="table-foot">

@@ -29,7 +29,14 @@ export const api = {
   match: q => call('POST', '/match', q),
   saveRequest: q => call('POST', '/requests', q),
   requests: () => call('GET', '/requests'),
-  movements: (limit = 30) => call('GET', `/movements?limit=${limit}`),
+  movements: (limit = 30, filter = {}) => call('GET', `/movements?${new URLSearchParams({ limit, ...filter })}`),
+  racks: () => call('GET', '/racks'),
+  designs: () => call('GET', '/designs'),
+  holds: (status = 'active') => call('GET', `/holds?status=${status}`),
+  hold: h => call('POST', '/holds', h),
+  releaseHold: id => call('POST', `/holds/${id}/release`),
+  dispatchHold: (id, loggedBy) => call('POST', `/holds/${id}/dispatch`, { loggedBy }),
+  transfer: t => call('POST', '/transfers', t),
   logMovement: m => call('POST', '/movements', m),
   undoMovement: id => call('DELETE', `/movements/${id}`),
   saveSettings: s => call('PUT', '/settings', s),
@@ -46,3 +53,11 @@ export const ago = d => {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return day(d);
 };
+export const until = d => {
+  const h = (new Date(d).getTime() - Date.now()) / 3600000;
+  if (h <= 0) return 'expired';
+  if (h < 24) return `${Math.ceil(h)} h left`;
+  return `${Math.ceil(h / 24)} days left`;
+};
+export const getName = () => { try { return localStorage.getItem('jet-logged-by') || ''; } catch { return ''; } };
+export const setName = n => { try { localStorage.setItem('jet-logged-by', n); } catch { /* ignore */ } };

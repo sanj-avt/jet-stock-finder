@@ -13,7 +13,12 @@ const MovementSchema = new Schema({
   qty: { type: Number, required: true, min: 1 },
   rack: { type: String, required: true, trim: true },
   ref: { type: String, trim: true },
-  loggedBy: { type: String, trim: true, default: '' }
+  loggedBy: { type: String, trim: true, default: '' },
+  // a move between racks is logged as an OUT and an IN with the same ref; the IN keeps the
+  // original first-in date so moving stock does not reset its age
+  transfer: { type: Boolean, default: false },
+  origDate: { type: Date },
+  holdId: { type: Schema.Types.ObjectId }
 }, { timestamps: true });
 MovementSchema.index({ design: 1, weightKg: 1, colour: 1, rack: 1 });
 
@@ -58,6 +63,23 @@ const SettingsSchema = new Schema({
   }
 }, { timestamps: true });
 
+/** Pieces held for a buyer: they stay on the rack but are not offered to anyone else. */
+const HoldSchema = new Schema({
+  design: { type: String, required: true },
+  weightKg: { type: Number, required: true },
+  colour: { type: String, required: true },
+  rack: { type: String, required: true },
+  qty: { type: Number, required: true, min: 1 },
+  buyer: { type: String, trim: true, default: '' },
+  heldBy: { type: String, trim: true, default: '' },
+  requestId: { type: Schema.Types.ObjectId },
+  status: { type: String, enum: ['active', 'released', 'dispatched', 'expired'], default: 'active', index: true },
+  expiresAt: { type: Date, required: true },
+  closedAt: { type: Date },
+  ref: { type: String }
+}, { timestamps: true });
+
 export const Movement = model('Movement', MovementSchema);
 export const BuyerRequest = model('Request', RequestSchema);
 export const Settings = model('Settings', SettingsSchema);
+export const Hold = model('Hold', HoldSchema);

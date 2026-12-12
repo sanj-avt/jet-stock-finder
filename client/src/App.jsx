@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutDashboard, Boxes, ScanSearch, ArrowLeftRight, Hourglass, Settings as SettingsIcon, Search, Lock, ChevronRight, Package } from 'lucide-react';
+import { LayoutDashboard, Boxes, ScanSearch, ArrowLeftRight, Hourglass, Settings as SettingsIcon, Search, Lock, ChevronRight, Package, Shapes, Warehouse, BookmarkCheck, QrCode } from 'lucide-react';
 import { api, setCode, kg, fmt } from './api.js';
 import { Toaster, ErrorBox, Field, Banner } from './components/ui.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -8,21 +8,34 @@ import Match from './pages/Match.jsx';
 import Log from './pages/Log.jsx';
 import Aged from './pages/Aged.jsx';
 import Settings from './pages/Settings.jsx';
+import Designs from './pages/Designs.jsx';
+import Racks from './pages/Racks.jsx';
+import Holds from './pages/Holds.jsx';
+import Labels from './pages/Labels.jsx';
 
 export const PAGES = [
-  { id: 'home', label: 'Overview', icon: LayoutDashboard, C: Dashboard, group: 'Operations' },
-  { id: 'stock', label: 'Inventory', icon: Boxes, C: Stock, group: 'Operations' },
-  { id: 'match', label: 'Buyer requests', short: 'Requests', icon: ScanSearch, C: Match, group: 'Operations' },
-  { id: 'log', label: 'Movements', icon: ArrowLeftRight, C: Log, group: 'Operations' },
-  { id: 'aged', label: 'Aged surplus', short: 'Aged', icon: Hourglass, C: Aged, group: 'Insights' },
-  { id: 'settings', label: 'Settings', icon: SettingsIcon, C: Settings, group: 'Admin', desktopOnly: true }
+  { id: 'home', label: 'Overview', icon: LayoutDashboard, C: Dashboard, group: 'Stock' },
+  { id: 'stock', label: 'Inventory', icon: Boxes, C: Stock, group: 'Stock' },
+  { id: 'designs', label: 'Designs', icon: Shapes, C: Designs, group: 'Stock' },
+  { id: 'racks', label: 'Racks', icon: Warehouse, C: Racks, group: 'Stock' },
+  { id: 'match', label: 'Buyer requests', short: 'Requests', icon: ScanSearch, C: Match, group: 'Sales' },
+  { id: 'holds', label: 'Holds', icon: BookmarkCheck, C: Holds, group: 'Sales' },
+  { id: 'log', label: 'Movements', icon: ArrowLeftRight, C: Log, group: 'Storage' },
+  { id: 'aged', label: 'Aged surplus', short: 'Aged', icon: Hourglass, C: Aged, group: 'Storage' },
+  { id: 'labels', label: 'Rack labels', icon: QrCode, C: Labels, group: 'Admin', hidden: true },
+  { id: 'settings', label: 'Settings', icon: SettingsIcon, C: Settings, group: 'Admin' }
 ];
+const TABBAR = ['home', 'stock', 'match', 'holds', 'log'];
 
 const parseHash = () => {
   const [path, query = ''] = window.location.hash.replace(/^#\/?/, '').split('?');
-  return { id: PAGES.some(p => p.id === path) ? path : 'home', params: Object.fromEntries(new URLSearchParams(query)) };
+  const [id, ...rest] = path.split('/');
+  return { id: PAGES.some(p => p.id === id) ? id : 'home', sub: rest.length ? decodeURIComponent(rest.join('/')) : '',
+           params: Object.fromEntries(new URLSearchParams(query)) };
 };
-export const go = (id, params) => { window.location.hash = `#/${id}${params ? '?' + new URLSearchParams(params) : ''}`; };
+export const go = (id, params, sub) => {
+  window.location.hash = `#/${id}${sub ? '/' + encodeURIComponent(sub) : ''}${params ? '?' + new URLSearchParams(params) : ''}`;
+};
 
 function Gate({ onOk }) {
   const [code, setC] = useState('');
@@ -53,11 +66,11 @@ function Palette({ open, onClose, meta }) {
   useEffect(() => { if (open) { setQ(''); setI(0); setTimeout(() => ref.current?.focus(), 10); } }, [open]);
   const items = useMemo(() => {
     const s = q.toLowerCase().trim();
-    const pages = PAGES.filter(p => !s || p.label.toLowerCase().includes(s)).map(p => ({ group: 'Pages', label: p.label, icon: p.icon, run: () => go(p.id) }));
+    const pages = PAGES.filter(p => !p.hidden && (!s || p.label.toLowerCase().includes(s))).map(p => ({ group: 'Pages', label: p.label, icon: p.icon, run: () => go(p.id) }));
     const designs = (meta?.lists.designs || []).filter(d => s && d.toLowerCase().includes(s))
-      .map(d => ({ group: 'Designs', label: d, icon: Package, hint: 'Show in inventory', run: () => go('stock', { q: d }) }));
+      .map(d => ({ group: 'Designs', label: d, icon: Package, hint: 'Open design', run: () => go('designs', null, d) }));
     const racks = (meta?.lists.racks || []).filter(r => s && `rack ${r}`.toLowerCase().includes(s))
-      .map(r => ({ group: 'Racks', label: `Rack ${r}`, icon: Boxes, hint: 'Show in inventory', run: () => go('stock', { rack: r }) }));
+      .map(r => ({ group: 'Racks', label: `Rack ${r}`, icon: Warehouse, hint: 'Open rack', run: () => go('racks', null, r) }));
     const search = s ? [{ group: 'Search', label: `Search inventory for “${q}”`, icon: Search, run: () => go('stock', { q }) }] : [];
     return [...pages, ...designs, ...racks, ...search];
   }, [q, meta]);
@@ -128,12 +141,13 @@ export default function App() {
           {groups.map(g => (
             <div key={g}>
               <div className="nav-group">{g}</div>
-              {PAGES.filter(p => p.group === g).map(p => {
+              {PAGES.filter(p => p.group === g && !p.hidden).map(p => {
                 const I = p.icon;
                 return (
                   <a key={p.id} href={`#/${p.id}`} className={route.id === p.id ? 'on' : ''}>
                     <I size={17} /> {p.label}
                     {p.id === 'aged' && meta?.summary.aged ? <span className="count">{meta.summary.aged}</span> : null}
+                    {p.id === 'holds' && meta?.summary.activeHolds ? <span className="count" style={{ background: 'var(--brand-50)', color: 'var(--brand-700)' }}>{meta.summary.activeHolds}</span> : null}
                   </a>
                 );
               })}
@@ -143,25 +157,26 @@ export default function App() {
         <div className="side-foot">
           <b>Main storage</b>
           <span>{meta ? `${fmt(meta.summary.pieces)} pcs across ${meta.lists.racks.length} racks` : 'Loading…'}</span>
+          {meta?.summary.held ? <span>{fmt(meta.summary.held)} pcs held for buyers</span> : null}
           <div className="env">Prototype · synthetic data</div>
         </div>
       </aside>
 
       <div className="main">
         <header className="topbar">
-          <div className="org"><div className="mark">JET</div><div><b>Stock Finder</b><small>{page.label}</small></div></div>
-          <div className="crumbs">Jindal Ecotex <ChevronRight size={14} /> <b>{page.label}</b></div>
+          <div className="org"><div className="mark">JET</div><div><b>Stock Finder</b><small>{route.sub || page.label}</small></div></div>
+          <div className="crumbs">Jindal Ecotex <ChevronRight size={14} /> {route.sub ? <><a href={`#/${page.id}`}>{page.label}</a> <ChevronRight size={14} /> <b>{page.id === 'racks' ? `Rack ${route.sub}` : route.sub}</b></> : <b>{page.label}</b>}</div>
           <button className="top-search" onClick={() => setPalette(true)}><Search size={15} /><span>Search designs, racks, pages…</span><kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd></button>
           <a className="avatar" href="#/settings" title="Settings">G8</a>
         </header>
         <div className="content">
           {error ? <ErrorBox error={error} retry={loadMeta} />
-            : <Current meta={meta} refreshMeta={loadMeta} params={route.params} />}
+            : <Current key={route.id + route.sub} meta={meta} refreshMeta={loadMeta} params={route.params} sub={route.sub} />}
         </div>
       </div>
 
       <nav className="tabbar">
-        {PAGES.filter(p => !p.desktopOnly).map(p => {
+        {TABBAR.map(id => PAGES.find(p => p.id === id)).map(p => {
           const I = p.icon;
           return <a key={p.id} href={`#/${p.id}`} className={route.id === p.id ? 'on' : ''}><I size={21} /><span>{p.short || p.label}</span></a>;
         })}

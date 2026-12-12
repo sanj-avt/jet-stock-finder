@@ -6,6 +6,15 @@ Stock finder for Jindal Ecotex storage. Group 8 prototype for MG-UY 2024. **Synt
 - **E**xpress + **N**ode: REST API in `server/`, which also serves the React build.
 - **R**eact (Vite): `client/`, with an overview dashboard, stock search, buyer request scoring, movement logging with undo, an aged surplus list and settings.
 
+### Ideas borrowed from existing inventory tools (v3)
+
+| Feature | Where the idea comes from | What it does here |
+|---|---|---|
+| Racks with QR labels | Sortly (folders as locations, QR label printing) | A page per rack, and a printable label sheet. Scanning a label with a phone camera opens that rack. |
+| Designs with variants | Zoho Inventory item groups | Each design shows a weight × colour grid of free pieces and the racks that hold them. |
+| Holds (on hand, held, free) | Odoo / NetSuite reserved and available quantity | Sales holds pieces for a buyer from the match results. Held pieces are not offered or dispatched to anyone else; holds end on their own after 1 to 14 days, or are dispatched or released. |
+| Move between racks | inFlow stock transfers | Logged as a linked OUT and IN. The stock keeps its original age, and moves are left out of the run and dispatch charts. |
+
 The scoring rule is the same one used in the Google Sheet version (out of 10):
 
 | | points |
@@ -27,6 +36,8 @@ npm start                          # http://localhost:3000
 ```
 
 The first start on an empty database loads the 84 synthetic movements. Run `npm run seed` to reset to that data.
+
+Without `MONGODB_URI`, the server starts its own built-in MongoDB (`mongodb-memory-server`) and loads the synthetic data. That is how the hosted prototype runs until an Atlas connection string is added; anything logged is lost when the server restarts.
 
 ## Tests
 

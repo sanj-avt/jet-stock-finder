@@ -1,5 +1,5 @@
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
-import { Boxes, Layers, Hourglass, ScanSearch, ArrowRight, Plus, ArrowLeftRight } from 'lucide-react';
+import { Boxes, BookmarkCheck, Hourglass, ScanSearch, ArrowRight, Plus, ArrowLeftRight } from 'lucide-react';
 import { api, fmt, kg, ago, day } from '../api.js';
 import { useAsync, Skeleton, ErrorBox, Empty, PageHead, Card, Kpi, Delta, ChartTip, Badge } from '../components/ui.jsx';
 import { go } from '../App.jsx';
@@ -23,7 +23,7 @@ export default function Dashboard({ meta }) {
       <div className="grid g-kpi">
         <Kpi label="Pieces in storage" icon={Boxes} value={s ? fmt(s.pieces) : '–'}
              foot={d ? `net ${d.last7.in - d.last7.out >= 0 ? '+' : ''}${fmt(d.last7.in - d.last7.out)} this week` : ' '} />
-        <Kpi label="Stock lines" icon={Layers} value={s ? s.lines : '–'} foot={meta ? `${meta.lists.designs.length} designs · ${meta.lists.racks.length} racks` : ' '} />
+        <Kpi label="Held for buyers" icon={BookmarkCheck} value={s ? fmt(s.held) : '–'} foot={s ? (s.activeHolds ? `pcs in ${s.activeHolds} active ${s.activeHolds === 1 ? 'hold' : 'holds'} · ${fmt(s.available)} free` : `nothing held · ${s.lines} stock lines`) : ' '} />
         <Kpi label="Aged surplus" icon={Hourglass} alert={s?.aged > 0} value={s ? s.aged : '–'} foot={meta ? `lines over ${meta.rule.agedDays} days in storage` : ' '} />
         <Kpi label="Buyer requests (7 days)" icon={ScanSearch} value={d ? d.last7.requests : '–'}
              delta={d && <Delta now={d.last7.requests} prev={d.prev7.requests} />} foot={d ? `${d.prev7.requests} the week before` : ' '} />
@@ -106,12 +106,12 @@ export default function Dashboard({ meta }) {
             {aged.error ? <div className="card-body"><ErrorBox error={aged.error} retry={aged.reload} /></div> : !aged.data ? <div className="card-body"><Skeleton h={40} n={4} /></div> :
               aged.data.length === 0 ? <Empty>Nothing has been waiting too long.</Empty> :
               aged.data.slice(0, 5).map(l => (
-                <div className="list-row" key={l.design + l.weightKg + l.colour + l.rack}>
+                <a className="list-row" key={l.design + l.weightKg + l.colour + l.rack} href={`#/racks/${encodeURIComponent(l.rack)}`}>
                   <span className="rack">{l.rack}</span>
                   <div className="grow"><b>{l.design}</b><small>{kg(l.weightKg)} kg · {l.colour}</small></div>
                   <Badge tone="red">{l.days} days</Badge>
                   <div className="end" style={{ minWidth: 70 }}><b>{fmt(l.onHand)}</b><small>pcs</small></div>
-                </div>
+                </a>
               ))}
           </div>
         </Card>

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import mongoose from 'mongoose';
-import { Movement, BuyerRequest, Settings } from './models/index.js';
+import { Movement, BuyerRequest, Settings, Hold } from './models/index.js';
 import { DEFAULT_RULE } from './lib/rules.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -22,17 +22,17 @@ export const SEED_SETTINGS = {
 
 export function seedMovements() {
   const rows = JSON.parse(readFileSync(path.join(here, 'data', 'movements.json'), 'utf8'));
-  return rows.map(r => ({ ...r, date: new Date(r.date + 'T00:00:00Z') }));
+  return rows.map(r => { const date = new Date(r.date + 'T00:00:00Z'); return { ...r, date, createdAt: date, updatedAt: date }; });
 }
 
 /** Seed only what is missing, unless reset is true. */
 export async function seed({ reset = false } = {}) {
   if (reset) {
-    await Promise.all([Movement.deleteMany({}), BuyerRequest.deleteMany({}), Settings.deleteMany({})]);
+    await Promise.all([Movement.deleteMany({}), BuyerRequest.deleteMany({}), Settings.deleteMany({}), Hold.deleteMany({})]);
   }
   let made = false;
   if (!(await Settings.exists({ key: 'main' }))) { await Settings.create(SEED_SETTINGS); made = true; }
-  if ((await Movement.estimatedDocumentCount()) === 0) { await Movement.insertMany(seedMovements()); made = true; }
+  if ((await Movement.estimatedDocumentCount()) === 0) { await Movement.insertMany(seedMovements(), { timestamps: false }); made = true; }
   return made;
 }
 

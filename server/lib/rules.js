@@ -27,7 +27,8 @@ export function enrichStock(lines, rule, today = new Date()) {
 /** Score one stock line against a buyer request {design, weightKg, colour, qty}. */
 export function scoreLine(line, q, families, rule) {
   const zero = { score: 0, d: 0, c: 0, w: 0, q: 0 };
-  if (!q.design || line.onHand <= 0) return zero;
+  const have = line.available ?? line.onHand;   // pieces held for another buyer are not offered again
+  if (!q.design || have <= 0) return zero;
   const d = line.design === q.design ? rule.pDesign : 0;
   let c = 0;
   if (q.colour) {
@@ -39,7 +40,7 @@ export function scoreLine(line, q, families, rule) {
     const diff = Math.round(Math.abs(line.weightKg - Number(q.weightKg)) * 100) / 100;
     w = diff <= 0.1 ? rule.pW1 : diff <= 0.25 ? rule.pW2 : 0;
   }
-  const qq = q.qty && line.onHand >= Number(q.qty) ? rule.pQty : 0;
+  const qq = q.qty && have >= Number(q.qty) ? rule.pQty : 0;
   return { score: d + c + w + qq, d, c, w, q: qq };
 }
 
@@ -49,7 +50,7 @@ export function rankMatches(stock, q, families, rule) {
     .map(l => ({ ...l, ...scoreLine(l, q, families, rule) }))
     .filter(m => m.score >= rule.minScore)
     .map(m => ({ ...m, result: m.score >= rule.offerNow ? 'Offer now' : 'Alternative' }))
-    .sort((a, b) => b.score - a.score || b.onHand - a.onHand);
+    .sort((a, b) => b.score - a.score || (b.available ?? b.onHand) - (a.available ?? a.onHand));
 }
 
 /** Check a movement before it is saved. Returns an error message or ''. */
@@ -62,8 +63,11 @@ export function validateMovement(m, lists, stock) {
   if (!(Number(m.qty) > 0) || !Number.isInteger(Number(m.qty))) return 'Quantity must be a whole number above 0.';
   if (m.type === 'OUT') {
     const line = stock.find(l => l.design === m.design && l.weightKg === Number(m.weightKg) && l.colour === m.colour && l.rack === m.rack);
-    const have = line ? line.onHand : 0;
-    if (Number(m.qty) > have) return `Only ${have} pcs of that line are in rack ${m.rack}. Check the rack or the quantity.`;
+    const have = line ? (line.available ?? line.onHand) : 0;
+    const held = line ? (line.held || 0) : 0;
+    if (Number(m.qty) > have) return held
+      ? `Only ${have} pcs of that line are free in rack ${m.rack} (${held} are held for a buyer). Dispatch the hold instead, or release it first.`
+      : `Only ${have} pcs of that line are in rack ${m.rack}. Check the rack or the quantity.`;
   }
   return '';
 }
@@ -71,3 +75,5 @@ export function validateMovement(m, lists, stock) {
 export function familyMap(colours) {
   return Object.fromEntries(colours.map(c => [c.name, c.family]));
 }
+
+export const lineKey = l => `${l.design}|${Number(l.weightKg).toFixed(2)}|${l.colour}|${l.rack}`;
