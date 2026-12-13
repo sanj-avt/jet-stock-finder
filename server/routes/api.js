@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { Movement, BuyerRequest, Settings, Hold } from '../models/index.js';
 import { enrichStock, rankMatches, validateMovement, familyMap, lineKey, DEFAULT_RULE } from '../lib/rules.js';
+import { seed } from '../seed.js';
 
 const router = Router();
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -297,6 +298,15 @@ router.delete('/movements/:id', wrap(async (req, res) => {
 }));
 
 /* ---------- settings ---------- */
+/** Prototype only: put back the 84 synthetic movements and default settings, and clear requests and holds. */
+let resetting = false;
+router.post('/demo/reset', wrap(async (req, res) => {
+  if (resetting) return bad(res, 'A reset is already running. Try again in a few seconds.', 409);
+  resetting = true;
+  try { await seed({ reset: true }); } finally { resetting = false; }
+  res.json({ ok: true, movements: await Movement.countDocuments() });
+}));
+
 router.put('/settings', wrap(async (req, res) => {
   const b = req.body || {};
   const update = {};

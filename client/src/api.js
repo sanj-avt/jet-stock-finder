@@ -37,6 +37,7 @@ export const api = {
   releaseHold: id => call('POST', `/holds/${id}/release`),
   dispatchHold: (id, loggedBy) => call('POST', `/holds/${id}/dispatch`, { loggedBy }),
   transfer: t => call('POST', '/transfers', t),
+  resetDemo: () => call('POST', '/demo/reset'),
   logMovement: m => call('POST', '/movements', m),
   undoMovement: id => call('DELETE', `/movements/${id}`),
   saveSettings: s => call('PUT', '/settings', s),

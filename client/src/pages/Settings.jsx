@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Plus, X, Save } from 'lucide-react';
+import { Plus, X, Save, RotateCcw } from 'lucide-react';
 import { api } from '../api.js';
-import { toast, Skeleton, PageHead } from '../components/ui.jsx';
+import { toast, Skeleton, PageHead, Banner } from '../components/ui.jsx';
+import { Sheet } from '../components/stockops.jsx';
 
 const RULE_FIELDS = [
   ['agedDays', 'Aged after', 'days in storage'], ['minScore', 'Lowest score shown', 'out of 10'], ['offerNow', '"Offer now" from', 'out of 10'],
@@ -32,6 +33,12 @@ function ListEditor({ items, onChange, placeholder, render = x => x, parse = x =
 export default function Settings({ meta, refreshMeta }) {
   const [s, setS] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const reset = async () => {
+    setBusy(true);
+    try { await api.resetDemo(); toast('Demo data reset: 84 movements, no requests or holds'); setConfirm(false); refreshMeta(); }
+    catch (x) { toast(x.message, true); } finally { setBusy(false); }
+  };
   useEffect(() => { if (meta) setS({ ...meta.lists, rule: { ...meta.rule } }); }, [meta]);
   if (!s) return <Skeleton h={300} />;
   const save = async () => {
@@ -57,6 +64,7 @@ export default function Settings({ meta, refreshMeta }) {
   return (
     <div className="page">
       <PageHead title="Settings" sub="The manager's controls. Changes apply to every score and dropdown right away.">
+        <button className="btn btn-secondary" onClick={() => setConfirm(true)} disabled={busy}><RotateCcw size={15} /> Reset demo data</button>
         <button className="btn btn-primary" onClick={save} disabled={busy}>{busy ? <span className="spin" /> : <Save size={15} />} Save changes</button>
       </PageHead>
       <section className="card">
@@ -64,6 +72,15 @@ export default function Settings({ meta, refreshMeta }) {
           <div className="settings-section" key={t}><div><h3>{t}</h3><p>{d}</p></div><div>{body}</div></div>
         ))}
       </section>
+      {confirm && (
+        <Sheet title="Reset the demo data?" sub="For the prototype only" onClose={() => setConfirm(false)}>
+          <Banner tone="warn">This puts back the 84 synthetic movements and the default rule, lists and racks. Every buyer request, hold and movement logged since is deleted. It cannot be undone.</Banner>
+          <div className="actions">
+            <button className="btn btn-secondary" onClick={() => setConfirm(false)}>Cancel</button>
+            <button className="btn btn-primary" onClick={reset} disabled={busy}>{busy ? <span className="spin" /> : <RotateCcw size={15} />} Reset demo data</button>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

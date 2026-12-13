@@ -100,3 +100,16 @@ test('movement history filters by design and rack', async () => {
   assert.ok(r.length > 0);
   assert.ok(r.every(m => m.design === 'Floral Rose' && m.rack === 'B-3'));
 });
+
+test('reset puts the clean demo data back', async () => {
+  await request(app).post('/api/holds').send({ ...B3, qty: 10, buyer: 'Test' }).expect(201);
+  await request(app).post('/api/match').send({ ...demo, buyer: 'Test' });
+  await request(app).put('/api/settings').send({ ...(await request(app).get('/api/meta')).body.lists, rule: { ...(await request(app).get('/api/meta')).body.rule, pDesign: 1 } });
+  const r = (await request(app).post('/api/demo/reset').expect(200)).body;
+  assert.equal(r.movements, 84);
+  const meta = (await request(app).get('/api/meta').expect(200)).body;
+  assert.equal(meta.summary.pieces, 8895); assert.equal(meta.summary.held, 0); assert.equal(meta.rule.pDesign, 4);
+  assert.equal((await request(app).get('/api/requests').expect(200)).body.length, 0);
+  const m = (await request(app).post('/api/match').send(demo).expect(200)).body.matches;
+  assert.equal(m[0].rack, 'B-3'); assert.equal(m[0].score, 10);
+});
